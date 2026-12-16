@@ -11,12 +11,19 @@ on:
 
 jobs:
   validate:
-    name: Validador playbooks Ansible
+    name: Validador SecNetDevOps (SAST + Ansible)
     runs-on: ubuntu-latest
 
     steps:
       - name: Descargar repositorio
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: SAST - Escaneo de secretos con Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Configurar Python
         uses: actions/setup-python@v5
@@ -29,7 +36,7 @@ jobs:
           ansible-galaxy collection install cisco.ios
 
       - name: Crear archivo de password del Vault
-        run: echo "${{ secrets.VAULT.PASS }}" vault_pass.txt > vault_pass.txt
+        run: echo "${{ secrets.VAULT_PASS }}" > vault_pass.txt
 
       - name: Validar sintaxis de playbooks
         run: |
