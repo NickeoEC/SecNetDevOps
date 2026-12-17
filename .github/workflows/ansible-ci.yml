@@ -40,7 +40,7 @@ jobs:
 
       - name: Validar sintaxis de playbooks
         run: |
-          for playbook in backup_red.yml deploy_networkv2.yml rollback_networkv2.yml update_vlan11.yml
+          for playbook in backup_red.yml deploy_networkv2.yml rollback_networkv2.yml update_vlan11.yml deploy_telemetry.yml audit_dast.yml
           do
             if [ -f "$playbook" ]; then
               echo "Validando $playbook"
