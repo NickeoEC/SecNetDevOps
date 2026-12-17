@@ -1,0 +1,39 @@
+---
+- name: DAST - Auditoria dinamica de seguridad en equipos Cisco
+  hosts: cisco
+  gather_facts: false
+
+  tasks:
+    - name: TASK 1 - Escaneo de puertos (SSH 22, Telnet 23, HTTP 80)
+      ansible.builtin.command: "nmap -Pn -p 22,23,80 {{ ansible_host | default(inventory_hostname) }}"
+      delegate_to: localhost
+      connection: local
+      register: nmap_result
+      changed_when: false
+
+    - name: TASK 2 - Normalizar salida de nmap (colapsar espacios)
+      ansible.builtin.set_fact:
+        nmap_flat: "{{ nmap_result.stdout | regex_replace('\\s', ' ') }}"
+
+    - name: TASK 3 - Validar superficie de ataque (SSH abierto, Telnet y HTTP cerrados)
+      ansible.builtin.assert:
+        that:
+          - "'22/tcp open' in nmap_flat"
+          - "'23/tcp open' not in nmap_flat"
+          - "'80/tcp open' not in nmap_flat"
+        success_msg: "DAST OK en {{ inventory_hostname }}: SSH abierto, Telnet y HTTP cerrados."
+        fail_msg: "Puerto inseguro detectado. Salida: {{ nmap_flat }}"
+
+    - name: TASK 4 - Consultar configuracion activa de lineas VTY
+      cisco.ios.ios_command:
+        commands:
+          - show running-config | section line vty
+      register: vty_config
+
+    - name: TASK 5 - Verificar cumplimiento de transport input ssh (sin Telnet)
+      ansible.builtin.assert:
+        that:
+          - "'transport input ssh' in (vty_config.stdout[0] | lower)"
+          - "'telnet' not in (vty_config.stdout[0] | lower)"
+        success_msg: "HARDENING OK en {{ inventory_hostname }}: solo SSH permitido en VTY."
+        fail_msg: "FALLO DE HARDENING en {{ inventory_hostname }} revisa transport input"
